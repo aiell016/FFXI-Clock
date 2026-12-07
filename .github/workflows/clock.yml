@@ -1,0 +1,30 @@
+name: FFXI Clock CI
+
+on:
+  push:
+    branches: [main, ci/ffxi-clock]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate timer and package site
+        run: |
+          node --check timer4.js
+          mkdir dist
+          cp index.html timer4.js favicon.ico sea.jpg sea.png sea1.jpg sea1.png sky.jpg sky.png dist/
+          for asset in index.html timer4.js favicon.ico sea.jpg; do
+            test -s "dist/$asset"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffxi-clock-site
+          path: dist/
+          if-no-files-found: error
