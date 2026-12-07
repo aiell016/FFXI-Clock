@@ -1,4 +1,4 @@
-name: FFXI Clock CI
+name: FFXI Clock CI and Deploy
 
 on:
   push:
@@ -28,3 +28,66 @@ jobs:
           name: ffxi-clock-site
           path: dist/
           if-no-files-found: error
+
+  deploy:
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ci/ffxi-clock')
+    needs: validate
+    runs-on: ubuntu-latest
+    concurrency: ffxi-clock-interserver
+    env:
+      INTERSERVER_CONNECTION: ${{ secrets.INTERSERVER_CONNECTION || secrets.INTERSERVER_FFXI_CLOCK_CONNECTION || secrets.FFXI_CLOCK_INTERSERVER_CONNECTION }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ffxi-clock-site
+          path: dist
+      - name: Deploy clock over explicit FTPS
+        run: |
+          python3 - <<'PY'
+          import os
+          import ssl
+          from ftplib import FTP_TLS, error_perm
+          from pathlib import Path, PurePosixPath
+
+          prefix = 'INTERSERVER_FFXI_CLOCK_FTP_'
+          settings = {}
+          for line in os.environ['INTERSERVER_CONNECTION'].splitlines():
+              if not line.strip():
+                  continue
+              key, separator, value = line.partition(':')
+              key = key.strip().upper()
+              if not separator or not key.startswith(prefix) or key in settings:
+                  raise SystemExit('Invalid or duplicate entry in InterServer connection secret')
+              settings[key] = value.strip()
+
+          required = ('HOST', 'USERNAME', 'PASSWORD', 'REMOTE_PATH')
+          missing = [key for key in required if not settings.get(prefix + key)]
+          if missing:
+              raise SystemExit('Missing InterServer connection fields: ' + ', '.join(missing))
+
+          remote_path = settings[prefix + 'REMOTE_PATH']
+          try:
+              with FTP_TLS(context=ssl.create_default_context(), timeout=30) as ftp:
+                  ftp.connect(settings[prefix + 'HOST'], int(settings.get(prefix + 'PORT') or 21))
+                  ftp.login(settings[prefix + 'USERNAME'], settings[prefix + 'PASSWORD'])
+                  ftp.prot_p()
+                  ftp.cwd(remote_path)
+                  if remote_path != './' and PurePosixPath(remote_path).name != 'public_html':
+                      ftp.cwd('public_html')
+                  for asset in sorted(Path('dist').iterdir(), key=lambda path: (path.name == 'index.html', path.name)):
+                      with asset.open('rb') as contents:
+                          ftp.storbinary('STOR ' + asset.name, contents)
+          except (OSError, ValueError, EOFError, error_perm) as error:
+              raise SystemExit(f'FTPS deployment failed ({type(error).__name__}). Check the connection settings and web root.') from None
+          print('Uploaded FFXI Clock assets over FTPS')
+          PY
+      - name: Verify the clock on InterServer
+        run: |
+          for asset in index.html timer4.js; do
+            curl --fail --silent --show-error --retry 3 --max-time 25 \
+              "https://ffxiclock.stillmatter3d.com/$asset?deploy=$GITHUB_SHA" -o "$RUNNER_TEMP/$asset"
+            cmp --silent "dist/$asset" "$RUNNER_TEMP/$asset" || {
+              echo "InterServer returned different content for $asset"
+              exit 1
+            }
+          done
