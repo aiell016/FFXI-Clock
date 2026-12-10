@@ -746,7 +746,7 @@ function formatCountdown(varTime) {
 function formatDate(varTime, showDay) {
 
    var varDate = new Date(varTime);
-   var yyyy = varDate.getYear();
+   var yyyy = varDate.getFullYear();
 
    var mm = varDate.getMonth() + 1;
    if (mm < 10) { mm = "0" + mm; }
