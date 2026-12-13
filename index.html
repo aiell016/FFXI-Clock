@@ -113,7 +113,28 @@
 
     -->
     </style>
-  </HEAD>
+  <script>
+(function () {
+  if (location.hostname !== 'ffxiclock.stillmatter3d.com' || location.protocol !== 'https:' ||
+      location.search || location.hash || navigator.globalPrivacyControl ||
+      navigator.doNotTrack === '1' || window.gtag ||
+      document.querySelector('script[src*="googletagmanager.com"]')) return;
+  var id = 'G-F9X1D30EX1';
+  window.dataLayer = window.dataLayer || [];
+  function gtag() { window.dataLayer.push(arguments); }
+  gtag('consent','default',{ad_storage:'denied',ad_personalization:'denied',ad_user_data:'denied'});
+  gtag('js',new Date());
+  gtag('config',id,{page_location:'https://ffxiclock.stillmatter3d.com/',
+    page_title:'FFXI Clock',page_referrer:'',cookie_domain:'none',
+    allow_google_signals:false,allow_ad_personalization_signals:false});
+  var s = document.createElement('script');
+  s.async = true;
+  s.referrerPolicy = 'no-referrer';
+  s.src = 'https://www.googletagmanager.com/gtag/js?id='+id;
+  document.head.appendChild(s);
+}());
+</script>
+</HEAD>
 
   <BODY BGCOLOR="#FFFFFF" onload="printPage()">
     <FONT SIZE="+3">FFXI Time Information</FONT>
